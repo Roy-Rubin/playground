@@ -1,0 +1,13 @@
+:root { --ink: #273043; --coral: #ff7d6c; --sun: #ffd166; --mint: #83d6b2; --lavender: #b9a7ff; }
+body { background: #fff9ed; color: var(--ink); font-family: Nunito, Arial, sans-serif; }
+.hero { max-width: 760px; margin: 0 auto; text-align: center; }
+.helper { width: 92px; height: 92px; object-fit: contain; }
+.beat-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; max-width: 720px; margin: 24px auto; }
+.beat { width: 70px; height: 70px; border-radius: 50%; border: 3px solid var(--ink); font-size: 1.5rem; font-weight: 800; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.beat:hover, .beat:focus { transform: scale(1.08); }
+.beat.off { background: #fff; color: #9ca3af; }
+.beat.normal { background: var(--mint); color: var(--ink); }
+.beat.accent { background: var(--coral); color: #fff; }
+.beat.playing { box-shadow: 0 0 0 8px var(--sun); transform: scale(1.12); }
+.control-card { max-width: 640px; margin: 12px auto; border-radius: 24px; background: #fff; padding: 20px; box-shadow: 0 6px 0 #f1e8d5; }
+.big-button { min-width: 145px; min-height: 58px; border-radius: 18px; font-size: 1.2rem; font-weight: 800; }
