@@ -11,6 +11,22 @@ uv run python -m rhythm_toy.app
 
 Open the local address printed in the terminal.
 
+### VS Code Run and Debug
+
+Open this repository folder in VS Code with `uv` available on your PATH and the
+recommended Python and Python Debugger extensions installed. In **Run and Debug**,
+select **Run Rhythm Toy**, then press **F5** to debug or **Ctrl+F5** to run without
+debugging. Open the local address printed in the terminal; stop with **Shift+F5**.
+
+Both launch configurations first run `uv sync --locked --group dev`, then launch
+Python through `uv run python`. Select **Test Rhythm Toy** to debug the test suite.
+The workspace defaults to the `.venv` interpreter for editor features; if you
+previously selected another interpreter, use **Python: Select Interpreter** to
+choose `.venv`.
+
+Automatic server reload is disabled so breakpoints stay in one process. Restart
+the launch after changing Python code.
+
 ## Rhythm Toy
 
 - Choose a speed from 40 to 200 BPM.

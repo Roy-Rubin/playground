@@ -110,7 +110,7 @@ def main() -> None:
     app.add_static_files('/static', str(static_path))
     toy = RhythmToy()
     toy.build()
-    ui.run(title='Rhythm Toy', favicon='🎵', host='127.0.0.1')
+    ui.run(title='Rhythm Toy', favicon='🎵', host='127.0.0.1', reload=False)
 
 
 if __name__ in {'__main__', '__mp_main__'}:
