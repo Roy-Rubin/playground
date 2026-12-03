@@ -1,38 +1,103 @@
 (() => {
   let timerId = null;
   let audioContext = null;
+  let pattern = [];
+  let bpm = 100;
+  let index = 0;
+  let playing = false;
+  let generation = 0;
+  const voices = new Set();
 
-  function click(kind) {
+  // Unlock in the browser gesture, before the Python round trip.
+  function unlock() {
     audioContext ??= new AudioContext();
+    return audioContext.state === 'suspended' ? audioContext.resume() : Promise.resolve();
+  }
+
+  function tone(kind) {
     const start = audioContext.currentTime;
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = kind === 'accent' ? 880 : 520;
-    gain.gain.setValueAtTime(kind === 'accent' ? 0.18 : 0.11, start);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.07);
-    oscillator.connect(gain).connect(audioContext.destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.08);
+    const accent = kind === 'accent';
+    const frequency = accent ? 960 : 640;
+    const duration = accent ? 0.18 : 0.15;
+    // Triangle + a quiet octave gives the normal beat presence on small speakers.
+    // Combined peaks stay below 0.8; tails cannot overlap even at 200 BPM.
+    for (const [type, multiple, level] of [
+      ['triangle', 1, accent ? 0.60 : 0.54],
+      ['sine', 2, accent ? 0.16 : 0.12],
+    ]) {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency * multiple, start);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(level, start + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      gain.gain.linearRampToValueAtTime(0, start + duration + 0.01);
+      oscillator.connect(gain).connect(audioContext.destination);
+      voices.add(oscillator);
+      oscillator.onended = () => {
+        voices.delete(oscillator);
+        oscillator.disconnect();
+        gain.disconnect();
+      };
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.015);
+    }
+  }
+
+  function tick() {
+    if (!playing) return;
+    const kind = pattern[index];
+    if (kind !== 'off') tone(kind);
+    emitEvent('rhythm-beat', {index});
+    index = (index + 1) % pattern.length;
+    timerId = window.setTimeout(tick, 60000 / bpm);
+  }
+
+  function validBpm(value) {
+    return Number.isFinite(value) ? Math.min(200, Math.max(40, value)) : bpm;
   }
 
   window.rhythmToy = {
-    start(pattern, bpm) {
+    unlock,
+    async start(newPattern, newBpm) {
       this.stop();
-      let index = 0;
-      const interval = 60000 / bpm;
-      const tick = () => {
-        const kind = pattern[index];
-        if (kind !== 'off') click(kind);
-        emitEvent('rhythm-beat', {index});
-        index = (index + 1) % pattern.length;
-      };
+      if (!Array.isArray(newPattern) || !newPattern.length) return;
+      pattern = [...newPattern];
+      bpm = validBpm(newBpm);
+      index = 0;
+      const thisGeneration = generation;
+      await unlock();
+      if (generation !== thisGeneration) return;
+      playing = true;
       tick();
-      timerId = window.setInterval(tick, interval);
+    },
+    update(newPattern, newBpm = bpm) {
+      if (Array.isArray(newPattern) && newPattern.length) {
+        pattern = [...newPattern];
+        index %= pattern.length;
+      }
+      this.setBpm(newBpm);
+    },
+    setBpm(value) {
+      bpm = validBpm(value);
+      if (playing) {
+        window.clearTimeout(timerId);
+        timerId = window.setTimeout(tick, 60000 / bpm);
+      }
     },
     stop() {
-      if (timerId !== null) window.clearInterval(timerId);
+      generation += 1;
+      playing = false;
+      if (timerId !== null) window.clearTimeout(timerId);
       timerId = null;
+      for (const oscillator of voices) oscillator.stop();
+      voices.clear();
     },
   };
+
+  const unlockFromGesture = () => unlock().catch(error => console.warn('Audio could not start:', error));
+  document.addEventListener('pointerdown', unlockFromGesture, {capture: true});
+  document.addEventListener('keydown', unlockFromGesture, {capture: true});
+  window.addEventListener('pagehide', () => window.rhythmToy.stop());
 })();
