@@ -16,6 +16,12 @@ BEAT_MODES = {
     BeatState.ACCENT: ('star', 'Strong'),
 }
 
+PATTERN_PRESETS = {
+    'Steady beat': [BeatState.ACCENT, BeatState.NORMAL, BeatState.NORMAL, BeatState.NORMAL],
+    'March': [BeatState.ACCENT, BeatState.NORMAL, BeatState.ACCENT, BeatState.NORMAL],
+    'Quiet–loud': [BeatState.ACCENT, BeatState.OFF, BeatState.NORMAL, BeatState.OFF],
+}
+
 
 class RhythmToy:
     """Owns page state and coordinates the visual and audio rhythm loops."""
@@ -26,7 +32,7 @@ class RhythmToy:
         self.is_playing = False
         self.beat_buttons: list[ui.button] = []
         self.play_button: ui.button | None = None
-        self.time_signature_label: ui.label | None = None
+        self.beat_count_label: ui.label | None = None
         self.bpm_label: ui.label | None = None
         self.slower_button: ui.button | None = None
         self.faster_button: ui.button | None = None
@@ -55,11 +61,19 @@ class RhythmToy:
             self.set_bpm(self.bpm - 5)
 
     def set_measure_length(self, value: int) -> None:
-        """Reset the pattern when the child chooses a new number of beats."""
+        """Reset the pattern when the child chooses a new number of beat spaces."""
         self.stop()
         self.pattern = make_measure(value)
-        if self.time_signature_label:
-            self.time_signature_label.text = f'{value}/4'
+        if self.beat_count_label:
+            self.beat_count_label.text = f'{value} beats'
+        self.render_beats()
+
+    def apply_preset(self, name: str) -> None:
+        """Load a short, recognisable rhythm that a child can then edit."""
+        self.stop()
+        self.pattern = list(PATTERN_PRESETS[name])
+        if self.beat_count_label:
+            self.beat_count_label.text = f'{len(self.pattern)} beats'
         self.render_beats()
 
     def cycle_beat(self, index: int) -> None:
@@ -94,7 +108,7 @@ class RhythmToy:
     def start(self) -> None:
         """Start one local browser audio loop using the current settings."""
         self.is_playing = True
-        self.play_button.text = 'Pause'
+        self.play_button.text = 'Pause rhythm'
         pattern = [state.value for state in self.pattern]
         ui.run_javascript(
             f'window.rhythmToy.start({pattern!r}, {self.bpm});'
@@ -104,7 +118,7 @@ class RhythmToy:
         """Stop the browser loop and clear its visual indicator."""
         self.is_playing = False
         if self.play_button:
-            self.play_button.text = 'Play ▶'
+            self.play_button.text = 'Play rhythm ▶'
         ui.run_javascript('window.rhythmToy?.stop();')
         self.highlight(-1)
 
@@ -147,55 +161,77 @@ class RhythmToy:
         ui.on('rhythm-shortcut', lambda event: self.handle_shortcut(event.args['action']))
 
         with ui.column().classes('hero w-full items-center q-pa-md'):
-            with ui.row().classes('items-center justify-center q-gutter-sm'):
+            with ui.row().classes('app-header items-center justify-center q-gutter-sm'):
                 ui.image(WAVING_BEAR_GIF).classes('helper')
                 with ui.column().classes('items-start'):
-                    ui.label('Hello, rhythm friend!').classes('text-h4 text-weight-bold')
-                    ui.label('Tap the circles, then press Play.').classes('text-subtitle1')
+                    ui.label('Beat Bear').classes('text-h4 text-weight-bold')
+                    ui.label('Tap a circle. Make a rhythm. Press Play!').classes('text-subtitle1')
 
-            with ui.card().classes('control-card w-full'):
-                ui.label('Choose your speed').classes('control-heading')
-                with ui.row().classes('speed-controls w-full items-center justify-center'):
-                    self.slower_button = ui.button(
-                        'Slower', icon='remove', color=None,
-                        on_click=lambda: self.set_bpm(self.bpm - 5),
-                    ).classes('speed-button slower-button').props('aria-label="Slower by 5 beats per minute"')
-                    with ui.column().classes('speed-display items-center'):
-                        self.bpm_label = ui.label(str(self.bpm)).classes('speed-readout').props(
-                            'aria-live="polite" aria-label="Speed in beats per minute"'
-                        )
-                        ui.label('beats / minute').classes('speed-unit')
-                    self.faster_button = ui.button(
-                        'Faster', icon='add', color=None,
-                        on_click=lambda: self.set_bpm(self.bpm + 5),
-                    ).classes('speed-button faster-button').props('aria-label="Faster by 5 beats per minute"')
-                with ui.row().classes('w-full justify-around items-center q-gutter-md'):
-                    ui.select(label='Time signature', value=4,
-                              options={count: f'{count}/4' for count in range(2, 17)},
-                              on_change=lambda event: self.set_measure_length(int(event.value))).props('outlined').classes('measure-select')
-                    self.time_signature_label = ui.label('4/4').classes('text-h5 text-weight-bold')
+            with ui.card().classes('make-card w-full'):
+                with ui.row().classes('section-heading-row w-full items-center justify-between'):
+                    with ui.column().classes('items-start'):
+                        ui.label('1. Make your rhythm').classes('section-heading')
+                        ui.label('Each circle is one place in the beat.').classes('section-copy')
+                    self.beat_count_label = ui.label('4 beats').classes('beat-count-label')
+                ui.label('Follow the path, then loop back to the start.').classes('progression-hint')
+                self.beat_row = ui.row().classes('beat-row').props(
+                    'role="group" aria-label="Beat pattern, moving left to right. Swipe for more beats."'
+                )
+                self.render_beats()
+                with ui.row().classes('beat-legend'):
+                    for icon, label in BEAT_MODES.values():
+                        with ui.row().classes('items-center q-gutter-xs'):
+                            ui.icon(icon).props('aria-hidden="true"')
+                            ui.label(label)
+                ui.label('Tap a circle: Rest → Beat → Strong → Rest').classes('progression-hint')
 
-            ui.label('Follow the arrows → then back to beat 1').classes('progression-hint')
-            self.beat_row = ui.row().classes('beat-row').props(
-                'role="group" aria-label="Beat pattern, moving left to right. Swipe for more beats."'
-            )
-            self.render_beats()
-            with ui.row().classes('beat-legend'):
-                for icon, label in BEAT_MODES.values():
-                    with ui.row().classes('items-center q-gutter-xs'):
-                        ui.icon(icon).props('aria-hidden="true"')
-                        ui.label(label)
-            ui.label('Tap a circle: Rest → Beat → Strong → Rest').classes('progression-hint')
+            with ui.column().classes('play-area items-center'):
+                ui.label('2. Hear it').classes('section-heading')
+                self.play_button = ui.button('Play rhythm ▶', on_click=self.toggle_playback).classes('big-button play-button').props('color=primary')
+                ui.label('Can you clap along with the glowing circle?').classes('movement-prompt')
+                ui.button('Start over', on_click=lambda: self.set_measure_length(len(self.pattern))).classes('reset-button').props('flat')
 
-            with ui.row().classes('q-gutter-md justify-center'):
-                self.play_button = ui.button('Play ▶', on_click=self.toggle_playback).classes('big-button').props('color=primary')
-                ui.button('Start over', on_click=lambda: self.set_measure_length(len(self.pattern))).classes('big-button').props('outline color=primary')
+            with ui.card().classes('adjust-card w-full'):
+                ui.label('3. Try something new').classes('section-heading')
+                ui.label('Pick an idea, then change any circle you want.').classes('section-copy')
+                with ui.row().classes('preset-controls w-full justify-center'):
+                    for name in PATTERN_PRESETS:
+                        ui.button(name, on_click=lambda preset=name: self.apply_preset(preset)).classes('preset-button').props('outline')
+                ui.separator().classes('adjust-divider')
+                with ui.row().classes('adjust-controls w-full justify-around items-start'):
+                    with ui.column().classes('adjust-group items-center'):
+                        ui.label('Number of beats').classes('control-heading')
+                        with ui.row().classes('beat-count-controls justify-center'):
+                            for count in (2, 3, 4):
+                                ui.button(str(count), on_click=lambda value=count: self.set_measure_length(value)).classes('count-button')
+                        ui.select(label='More beats', value=None,
+                                  options={count: str(count) for count in range(5, 17)},
+                                  on_change=lambda event: self.set_measure_length(int(event.value))).props('outlined').classes('measure-select')
+                        ui.label('Grown-up note: 4 beats are written 4/4.').classes('grownup-note')
+                    with ui.column().classes('adjust-group items-center'):
+                        ui.label('Speed').classes('control-heading')
+                        with ui.row().classes('speed-controls items-center justify-center'):
+                            self.slower_button = ui.button(
+                                'Slower', icon='remove', color=None,
+                                on_click=lambda: self.set_bpm(self.bpm - 5),
+                            ).classes('speed-button slower-button').props('aria-label="Slower by 5 beats per minute"')
+                            with ui.column().classes('speed-display items-center'):
+                                self.bpm_label = ui.label(str(self.bpm)).classes('speed-readout').props(
+                                    'aria-live="polite" aria-label="Speed in beats per minute"'
+                                )
+                                ui.label('medium speed').classes('speed-caption')
+                            self.faster_button = ui.button(
+                                'Faster', icon='add', color=None,
+                                on_click=lambda: self.set_bpm(self.bpm + 5),
+                            ).classes('speed-button faster-button').props('aria-label="Faster by 5 beats per minute"')
 
-            ui.html(
-                '<span><kbd>Space</kbd> Play / pause</span>'
-                '<span><kbd>↑</kbd> <kbd>→</kbd> Faster</span>'
-                '<span><kbd>↓</kbd> <kbd>←</kbd> Slower</span>'
-            ).classes('keyboard-hints').props('aria-label="Keyboard controls"')
+            with ui.expansion('Grown-up help', icon='help_outline').classes('grownup-help w-full'):
+                ui.label('The beat spaces represent quarter-note counts. Three spaces are 3/4; four spaces are 4/4.').classes('grownup-copy')
+                ui.html(
+                    '<span><kbd>Space</kbd> Play / pause</span>'
+                    '<span><kbd>↑</kbd> <kbd>→</kbd> Faster</span>'
+                    '<span><kbd>↓</kbd> <kbd>←</kbd> Slower</span>'
+                ).classes('keyboard-hints').props('aria-label="Keyboard controls"')
 
 
 def main() -> None:
@@ -203,7 +239,7 @@ def main() -> None:
     static_path = Path(__file__).parent
     app.add_static_files('/static', str(static_path))
     # Create UI state per browser page instead of re-executing the module.
-    ui.run(root=lambda: RhythmToy().build(), title='Rhythm Toy', favicon='🎵',
+    ui.run(root=lambda: RhythmToy().build(), title='Beat Bear', favicon='🐻',
            host='127.0.0.1', reload=False)
 
 

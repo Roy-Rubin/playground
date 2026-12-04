@@ -55,7 +55,7 @@ test('normal beat has a clear harmonic timbre, higher base gain and headroom', a
   assert.ok(peak > 0.5 && peak < 0.8);
   assert.ok(b.gains[0].gain.values[2][2] - 10 >= 0.14);
   assert.ok(b.oscillators.every(o => o.stops[0] - 10 < 0.3));
-  assert.equal([...b.timers.values()][0].delay, 300);
+  assert.ok(Math.abs([...b.timers.values()][0].delay - 300) < 0.001);
 });
 
 test('rests remain silent; accents are audibly distinct from normal beats', async () => {

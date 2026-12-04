@@ -1,4 +1,4 @@
-from rhythm_toy.app import BEAT_MODES, RhythmToy
+from rhythm_toy.app import BEAT_MODES, PATTERN_PRESETS, RhythmToy
 from shared.rhythm import BeatState
 
 
@@ -31,3 +31,14 @@ def test_editing_a_stopped_beat_does_not_start_audio(monkeypatch) -> None:
 
     assert toy.pattern[1] == BeatState.NORMAL
     assert scripts == []
+
+
+def test_preset_loads_a_editable_pattern(monkeypatch) -> None:
+    toy = RhythmToy()
+    monkeypatch.setattr(toy, 'stop', lambda: None)
+    monkeypatch.setattr(toy, 'render_beats', lambda: None)
+
+    toy.apply_preset('March')
+
+    assert toy.pattern == PATTERN_PRESETS['March']
+    assert toy.pattern is not PATTERN_PRESETS['March']

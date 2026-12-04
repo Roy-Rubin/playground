@@ -6,6 +6,7 @@
   let index = 0;
   let playing = false;
   let generation = 0;
+  let nextBeatAt = 0;
   const voices = new Set();
 
   // Unlock in the browser gesture, before the Python round trip.
@@ -14,8 +15,7 @@
     return audioContext.state === 'suspended' ? audioContext.resume() : Promise.resolve();
   }
 
-  function tone(kind) {
-    const start = audioContext.currentTime;
+  function tone(kind, start) {
     const accent = kind === 'accent';
     const frequency = accent ? 960 : 640;
     const duration = accent ? 0.18 : 0.15;
@@ -47,11 +47,16 @@
 
   function tick() {
     if (!playing) return;
+    const scheduledAt = nextBeatAt;
     const kind = pattern[index];
-    if (kind !== 'off') tone(kind);
+    if (kind !== 'off') tone(kind, scheduledAt);
     emitEvent('rhythm-beat', {index});
     index = (index + 1) % pattern.length;
-    timerId = window.setTimeout(tick, 60000 / bpm);
+    // Advance on the audio clock so browser timer variation does not accumulate.
+    nextBeatAt += 60 / bpm;
+    timerId = window.setTimeout(
+      tick, Math.max(0, (nextBeatAt - audioContext.currentTime) * 1000),
+    );
   }
 
   function validBpm(value) {
@@ -70,6 +75,7 @@
       await unlock();
       if (generation !== thisGeneration) return;
       playing = true;
+      nextBeatAt = audioContext.currentTime;
       tick();
     },
     update(newPattern, newBpm = bpm) {
@@ -83,6 +89,7 @@
       bpm = validBpm(value);
       if (playing) {
         window.clearTimeout(timerId);
+        nextBeatAt = audioContext.currentTime + 60 / bpm;
         timerId = window.setTimeout(tick, 60000 / bpm);
       }
     },
@@ -91,6 +98,7 @@
       playing = false;
       if (timerId !== null) window.clearTimeout(timerId);
       timerId = null;
+      nextBeatAt = 0;
       for (const oscillator of voices) oscillator.stop();
       voices.clear();
     },
