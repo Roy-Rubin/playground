@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, '../src/rhythm_toy/audio.js'
 
 function browser({suspended = false, resumePromise} = {}) {
   const oscillators = [], gains = [], events = [], timers = new Map(), listeners = {};
-  let nextTimer = 0, resumes = 0;
+  let nextTimer = 0, resumes = 0, context;
   function parameter() {
     return {
       values: [],
@@ -21,6 +21,7 @@ function browser({suspended = false, resumePromise} = {}) {
   class AudioContext {
     state = suspended ? 'suspended' : 'running';
     currentTime = 10;
+    constructor() { context = this; }
     destination = {};
     resume() { resumes += 1; this.state = 'running'; return resumePromise || Promise.resolve(); }
     createOscillator() {
@@ -43,7 +44,7 @@ function browser({suspended = false, resumePromise} = {}) {
   const document = {addEventListener(name, listener) {listeners[name] = listener;}};
   vm.runInNewContext(source, {window, document, AudioContext, emitEvent: (name, args) => events.push([name, args]), console});
   return {audio: window.rhythmToy, oscillators, gains, events, timers, listeners, resumes: () => resumes,
-    tick() {const [id, timer] = timers.entries().next().value; timers.delete(id); timer.callback();}};
+    tick() {const [id, timer] = timers.entries().next().value; timers.delete(id); context.currentTime += timer.delay / 1000; timer.callback();}};
 }
 
 test('normal beat has a clear harmonic timbre, higher base gain and headroom', async () => {
@@ -105,6 +106,35 @@ test('user gestures unlock audio; a stop during pending resume cannot restart it
   await start;
   assert.equal(b.timers.size, 0);
   assert.equal(b.oscillators.length, 0);
+});
+
+test('three over four shares a cycle and places both tracks evenly without drift', async () => {
+  const b = browser();
+  await b.audio.startTogether(['normal', 'normal', 'normal'], 4, 120);
+  for (let i = 0; i < 60; i++) b.tick();
+  const bear = b.oscillators.filter(o => o.type === 'triangle').map(o => o.startTime);
+  const clicks = b.oscillators.filter(o => o.frequency.values[0][1] === 360).map(o => o.startTime);
+  assert.ok(bear.length > 20 && clicks.length > 20);
+  for (let i = 0; i < bear.length; i++) assert.ok(Math.abs(bear[i] - (10 + i * 2 / 3)) < 1e-9);
+  for (let i = 0; i < clicks.length; i++) assert.ok(Math.abs(clicks[i] - (10 + i * .5)) < 1e-9);
+  assert.equal(bear[0], clicks[0]);
+  assert.equal(bear[3], clicks[4]);
+  b.audio.stop();
+  assert.equal(b.timers.size, 0);
+});
+
+test('together mode supports matching and extreme counts and live rests', async () => {
+  for (const [beats, clicks] of [[2, 2], [4, 16], [2, 16]]) {
+    const b = browser();
+    await b.audio.startTogether(Array(beats).fill('off'), clicks, 100);
+    assert.equal(b.oscillators.length, 1); // only metronome
+    b.audio.updateTogether(Array(beats).fill('normal'));
+    for (let i = 0; i < clicks + beats; i++) b.tick();
+    assert.ok(b.oscillators.some(o => o.type === 'triangle'));
+    b.audio.setBpm(200);
+    assert.equal(b.timers.size, 1);
+    b.audio.stop();
+  }
 });
 
 (async () => {

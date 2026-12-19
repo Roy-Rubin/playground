@@ -29,4 +29,5 @@
 
 - Follow the user's requested scope. When the user requests parallel agents, assign bounded tasks and review the combined result before marking the work complete.
 - Keep documentation aligned with the actual run commands and behavior.
+- After every user-visible UI change, refresh the desktop reference screenshot at `ui-reference/rhythm-toy-desktop.png` using a deterministic browser viewport; review the image and document any capture limitations.
 - Do not commit or push unless the user requests it. Report changes, checks run, and any remaining limitations clearly.

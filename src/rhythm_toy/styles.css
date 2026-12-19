@@ -236,3 +236,23 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .beat { transition: none; }
 }
+
+.together-card { border: 2px solid #c7b7eb; border-radius: 24px; background: #f5f1ff; text-align: left; }
+.together-card .q-item { min-height: 64px; font-size: 1.3rem; font-weight: 900; }
+.together-card .q-expansion-item__content { padding: 4px 22px 22px; }
+.together-controls { gap: 12px; margin: 12px 0; }
+.hero .together-select { width: 155px; }
+.track-label { font-size: 1.05rem; font-weight: 800; margin: 12px 0; }
+.together-track { display: block; overflow-x: auto; padding: 10px; border-radius: 18px; background: white; }
+.together-line { position: relative; min-width: 520px; margin-left: 44px; margin-right: 44px; }
+.bear-line { height: 112px; }
+.click-line { height: 56px; }
+.together-position { position: absolute; top: 0; transform: translateX(-50%); }
+.click-marker { display: grid; place-items: center; width: 42px; height: 42px; border: 3px solid #4c5682; border-radius: 50%; background: #e1dcfa; font-weight: 900; }
+.click-marker.playing { background: #ffd166; box-shadow: 0 0 0 5px #fbad54; }
+@media (max-width: 540px) {
+  .together-card .q-expansion-item__content { padding: 4px 14px 16px; }
+  .hero .together-select { width: 140px; }
+  .together-line { min-width: 520px; }
+  .bear-line { height: 100px; }
+}
