@@ -46,6 +46,10 @@ system font without downloading fonts from another service.
 
 All application source code is under `src/`. The app is implemented primarily with Python and NiceGUI. The small `src/rhythm_toy/audio.js` file schedules audio in the browser so the beat remains steady. Reusable rhythm logic and theme constants are in `src/shared/`.
 
+### Play together
+
+Open **Play together** to hear Bear's editable 2, 3, or 4 beats alongside 2–16 steady clicks. Both tracks start together and repeat over the same span: 3 over 4 places three evenly spaced Bear beats across four clicks. Speed sets the clicks per minute. Close the section to return to your original rhythm; changing a count stops playback and resets Bear's pattern to audible beats with a strong first beat. Tap a Bear circle to change it even during playback.
+
 ## Test
 
 ```bash
@@ -56,4 +60,4 @@ node tests/test_audio.cjs
 
 For Chrome interaction, mobile layout, and rendered audio checks, see
 `tests/browser_smoke.py`. It uses the existing project dependencies, an isolated
-headless Chrome on debugging port 9223, and a temporary app server on port 8081.
+headless Chrome on debugging port 9223, and a temporary app server on port 8765.
