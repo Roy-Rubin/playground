@@ -287,3 +287,15 @@ body { overflow: hidden; }
   .main-controls .speed-button { min-height: 40px; }
   .intro { display: none; }
 }
+
+/* Remove the NiceGUI page container's default margins and padding;
+   otherwise a 100dvh child still creates document scrolling. */
+html, body, #q-app { height: 100%; margin: 0; overflow: hidden; }
+.nicegui-content { padding: 0 !important; min-height: 0 !important; height: 100dvh; overflow: hidden; }
+.single-screen { box-sizing: border-box; max-width: 100%; margin: 0 auto; }
+@media (max-width: 540px) {
+  .single-screen .app-title { font-size: 1.45rem; }
+  .single-screen .intro { font-size: .85rem; }
+  .single-screen .main-controls { gap: 8px; }
+  .single-screen .advanced-panel { padding: 4px; gap: 4px; }
+}
