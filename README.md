@@ -27,28 +27,23 @@ choose `.venv`.
 Automatic server reload is disabled so breakpoints stay in one process. Restart
 the launch after changing Python code.
 
-## Rhythm Toy
+## Beat Bear
 
-- Use the large **Slower** and **Faster** buttons to choose 40–200 BPM in steps of 5.
-- Choose a time signature from `2/4` to `16/4`.
-- Tap each circle to cycle **Rest → Beat → Strong → Rest**: gray muted speaker,
-  green music note, and coral star. The label and icon explain each mode as well as color.
-- Press Play to hear and see the pattern.
-- Follow the numbered circles and arrows from left to right, then loop back to 1.
-  Long patterns scroll sideways; playback keeps the current beat in view.
-- **Space** plays/pauses; **↑ / →** speed up and **↓ / ←** slow down.
-  Shortcuts leave typing and native controls alone; Space on a focused button
-  activates that button normally.
+The child-facing website uses a single, no-scroll play area. The main screen
+always shows four editable beat circles, Play/Pause, and BPM controls.
 
-Beat sounds use a stronger base level and a clearer harmonic tone for normal
-beats. Speed and beat changes apply during playback. The UI uses a larger rounded
-system font without downloading fonts from another service.
+- Tap a circle to cycle **Rest → Beat → Strong → Rest**.
+- Tempo starts at **100 BPM**, ranges from **50 to 150 BPM**, and changes by **10**.
+- **Space** toggles playback; **↑/→** speed up and **↓/←** slow down.
+- **More** reveals three- or four-beat mode with a fixed four-click metronome.
+  Three beats are spread evenly over the same four-click cycle.
+- **Less** hides the metronome, restores four circles, and allows playback
+  to continue.
+- **Parent information** in the footer opens a help dialog.
 
-All application source code is under `src/`. The app is implemented primarily with Python and NiceGUI. The small `src/rhythm_toy/audio.js` file schedules audio in the browser so the beat remains steady. Reusable rhythm logic and theme constants are in `src/shared/`.
-
-### Play together
-
-Open **Play together** to hear Bear's editable 2, 3, or 4 beats alongside 2–16 steady clicks. Both tracks start together and repeat over the same span: 3 over 4 places three evenly spaced Bear beats across four clicks. Speed sets the clicks per minute. Close the section to return to your original rhythm; changing a count stops playback and resets Bear's pattern to audible beats with a strong first beat. Tap a Bear circle to change it even during playback.
+The timing engine uses a single Web Audio clock and a short lookahead for both
+the rhythm and the metronome to avoid accumulated JavaScript timer drift.
+Audio timing and mobile fit should still be checked on real devices.
 
 ## Test
 
@@ -58,6 +53,10 @@ node tests/test_keyboard.mjs
 node tests/test_audio.cjs
 ```
 
-For Chrome interaction, mobile layout, and rendered audio checks, see
+For Chrome interaction and mobile layout checks, see
 `tests/browser_smoke.py`. It uses the existing project dependencies, an isolated
 headless Chrome on debugging port 9223, and a temporary app server on port 8765.
+
+GitHub Actions automatically runs Python, Node, and headless Chrome checks
+on pushes to the Beat Bear feature branch. The workflow file is
+`.github/workflows/beat-bear-validation.yml`.
