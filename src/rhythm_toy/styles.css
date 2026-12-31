@@ -256,3 +256,34 @@ body {
   .together-line { min-width: 520px; }
   .bear-line { height: 100px; }
 }
+
+/* Single-screen layout: preserve large child-friendly touch targets. */
+body { overflow: hidden; }
+.single-screen { height: 100dvh; max-height: 100dvh; width: min(100%, 900px); gap: clamp(6px, 1.5vh, 14px); padding: clamp(8px, 1.5vh, 16px); justify-content: space-between; overflow: hidden; }
+.single-screen .app-header { margin: 0; gap: 8px; }
+.single-screen .helper { width: clamp(40px, 10vh, 80px); height: clamp(40px, 10vh, 80px); }
+.app-title { font-size: clamp(1.4rem, 4vw, 2.3rem); font-weight: 900; }
+.intro { font-size: clamp(.85rem, 2.3vw, 1.1rem); }
+.single-screen .beat-row { justify-content: center; overflow: visible; flex: 0 0 auto; margin: 0; padding: clamp(5px, 1vh, 12px); gap: clamp(3px, 1vw, 12px); }
+.single-screen .beat-step { display: flex; flex-direction: column; gap: 2px; }
+.single-screen .beat { width: clamp(52px, 13vw, 88px); height: clamp(52px, 13vw, 88px); }
+.single-screen .beat-number { font-size: .85rem; }
+.main-controls { flex-wrap: wrap; gap: 12px; }
+.main-controls .big-button { min-width: 125px; min-height: 58px; }
+.main-controls .speed-button { min-width: 48px; min-height: 52px; font-size: 1.5rem; }
+.main-controls .speed-controls { display: flex; gap: 8px; }
+.bpm-readout { gap: 0; min-width: 60px; }
+.more-button { border-radius: 20px; min-height: 44px; padding: 4px 22px; background: var(--lavender); color: var(--ink); font-weight: 900; text-transform: none; }
+.advanced-panel { width: 100%; gap: 6px; border-radius: 16px; padding: 8px; background: #f5f1ff; }
+.count-choices { gap: 12px; }
+.app-footer { margin-top: auto; }
+.help-button { font-size: .85rem; text-transform: none; }
+.parent-dialog { max-width: 520px; }
+@media (max-height: 620px) {
+  .single-screen { gap: 3px; padding: 4px; }
+  .single-screen .helper { width: 36px; height: 36px; }
+  .single-screen .beat { width: 48px; height: 48px; }
+  .main-controls .big-button { min-height: 42px; }
+  .main-controls .speed-button { min-height: 40px; }
+  .intro { display: none; }
+}
