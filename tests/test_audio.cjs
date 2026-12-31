@@ -67,7 +67,7 @@ async function run(name,fn){await fn(); console.log('PASS',name);}
     assert.ok(starts.length>=6);
     for(let i=0;i<starts.length;i++){
       // silent third beat every four positions
-      const beatIndex = i + Math.floor(i/3);
+      const beatIndex = i + Math.floor((i+1)/3);
       close(starts[i],10+beatIndex*0.5);
     }
     b.audio.stop();
