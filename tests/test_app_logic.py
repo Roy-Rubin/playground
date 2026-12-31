@@ -1,66 +1,56 @@
-from rhythm_toy.app import BEAT_MODES, PATTERN_PRESETS, RhythmToy
+from rhythm_toy.app import RhythmToy
 from shared.rhythm import BeatState
 
 
-def test_beat_modes_explain_sound_without_relying_on_color() -> None:
-    assert set(BEAT_MODES) == set(BeatState)
-    assert len({icon for icon, _ in BEAT_MODES.values()}) == 3
-    assert {label for _, label in BEAT_MODES.values()} == {'Rest', 'Beat', 'Strong'}
-
-
-def test_editing_a_running_beat_updates_audio(monkeypatch) -> None:
+def test_bpm_range_and_keyboard_step(monkeypatch):
     scripts = []
     monkeypatch.setattr('rhythm_toy.app.ui.run_javascript', scripts.append)
     toy = RhythmToy()
-    monkeypatch.setattr(toy, 'render_beats', lambda: None)
-    toy.is_playing = True
+    class Label:
+        text = ''
+        def set_enabled(self, value): pass
+    toy.bpm_label = Label()
+    toy.slower_button = Label()
+    toy.faster_button = Label()
+    toy.handle_shortcut('faster')
+    assert toy.bpm == 110
+    toy.set_bpm(999)
+    assert toy.bpm == 150
+    toy.set_bpm(-10)
+    assert toy.bpm == 50
 
-    toy.cycle_beat(1)
 
-    assert toy.pattern[1] == BeatState.NORMAL
-    assert scripts == ["window.rhythmToy.update(['accent', 'normal', 'off', 'off'], 100);"]
-
-
-def test_editing_a_stopped_beat_does_not_start_audio(monkeypatch) -> None:
+def test_more_closes_to_four_and_preserves_playback(monkeypatch):
     scripts = []
     monkeypatch.setattr('rhythm_toy.app.ui.run_javascript', scripts.append)
     toy = RhythmToy()
+    class Button:
+        text = ''
+        def set_visibility(self, value): pass
+    toy.play_button = Button()
+    toy.more_button = Button()
+    toy.more_panel = Button()
     monkeypatch.setattr(toy, 'render_beats', lambda: None)
-
-    toy.cycle_beat(1)
-
-    assert toy.pattern[1] == BeatState.NORMAL
-    assert scripts == []
-
-
-def test_preset_loads_a_editable_pattern(monkeypatch) -> None:
-    toy = RhythmToy()
-    monkeypatch.setattr(toy, 'stop', lambda: None)
-    monkeypatch.setattr(toy, 'render_beats', lambda: None)
-
-    toy.apply_preset('March')
-
-    assert toy.pattern == PATTERN_PRESETS['March']
-    assert toy.pattern is not PATTERN_PRESETS['March']
-
-
-def test_together_edits_preserve_original_pattern(monkeypatch) -> None:
-    sent = []
-    monkeypatch.setattr('rhythm_toy.app.ui.run_javascript', sent.append)
-    toy = RhythmToy()
+    toy.more_open = True
     toy.is_playing = True
-    monkeypatch.setattr(toy, 'render_together', lambda: None)
-    toy.cycle_together_beat(1)
-    assert toy.pattern == [BeatState.ACCENT, BeatState.OFF, BeatState.OFF, BeatState.OFF]
-    assert toy.together_pattern == [BeatState.ACCENT, BeatState.ACCENT, BeatState.NORMAL]
-    assert sent == ["window.rhythmToy.updateTogether(['accent', 'accent', 'normal']);"]
+    toy.pattern = [BeatState.ACCENT, BeatState.NORMAL, BeatState.NORMAL]
+    toy.toggle_more()
+    assert not toy.more_open
+    assert len(toy.pattern) == 4
+    assert toy.is_playing
+    assert any('rhythmToy.start(' in script for script in scripts)
 
 
-def test_changing_click_count_resets_together_pattern(monkeypatch) -> None:
+def test_three_beats_use_fixed_four_clicks(monkeypatch):
+    scripts = []
+    monkeypatch.setattr('rhythm_toy.app.ui.run_javascript', scripts.append)
     toy = RhythmToy()
-    monkeypatch.setattr(toy, 'stop', lambda: None)
-    monkeypatch.setattr(toy, 'render_together', lambda: None)
-    toy.together_pattern = [BeatState.NORMAL] * 3
-    toy.set_together_counts(clicks=16)
-    assert toy.click_count == 16
-    assert toy.together_pattern == [BeatState.ACCENT, BeatState.NORMAL, BeatState.NORMAL]
+    class Button:
+        text = ''
+    toy.play_button = Button()
+    toy.more_open = True
+    monkeypatch.setattr(toy, 'render_beats', lambda: None)
+    toy.set_count(3)
+    toy.start()
+    assert len(toy.pattern) == 3
+    assert any('startTogether(' in script and ', 4, 100' in script for script in scripts)
