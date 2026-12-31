@@ -25,7 +25,14 @@ async def review():
             await asyncio.sleep(.1)
         else:
             raise AssertionError('Beat Bear did not start')
-        target = http.put('http://127.0.0.1:9223/json/new?about:blank').json()
+        for _ in range(100):
+            try:
+                target = http.put('http://127.0.0.1:9223/json/new?about:blank').json()
+                break
+            except httpx.ConnectError:
+                await asyncio.sleep(.1)
+        else:
+            raise AssertionError('Headless Chrome debugging port did not start')
 
     async with websockets.connect(target['webSocketDebuggerUrl'], max_size=None) as ws:
         sequence = 0
