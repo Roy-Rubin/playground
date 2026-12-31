@@ -2,7 +2,7 @@
 
 Start Chrome with --headless --remote-debugging-port=9223 and a temporary
 --user-data-dir, then run: uv run python tests/browser_smoke.py
-Starts an isolated app on port 8081; leaves the normal app on 8080 alone.
+Starts an isolated app on port 8765; leaves the normal app on 8080 alone.
 """
 
 import asyncio
@@ -21,7 +21,7 @@ async def review():
     with httpx.Client(trust_env=False) as http:
         for _ in range(100):
             try:
-                if http.get('http://127.0.0.1:8081').status_code == 200:
+                if http.get('http://127.0.0.1:8765').status_code == 200:
                     break
             except httpx.ConnectError:
                 pass
@@ -89,14 +89,14 @@ async def review():
         await call('Emulation.setDeviceMetricsOverride', {
             'width': 1100, 'height': 1100, 'deviceScaleFactor': 1, 'mobile': False,
         })
-        await call('Page.navigate', {'url': 'http://127.0.0.1:8081'})
-        await wait("document.querySelectorAll('.beat').length === 4 && !!window.rhythmToy")
+        await call('Page.navigate', {'url': 'http://127.0.0.1:8765'})
+        await wait("document.querySelectorAll('.beat-row .beat').length === 4 && !!window.rhythmToy")
         await wait("typeof window.emitEvent === 'function'")
         await asyncio.sleep(.5)
         assert await js("document.querySelector('.keyboard-hints').innerText.includes('Space')")
         assert await js("document.querySelectorAll('.beat-direction').length === 4")
-        assert await js("document.querySelector('.beat').getAttribute('aria-label').includes('Strong')")
-        assert await js("getComputedStyle(document.querySelector('.beat.accent')).backgroundColor !== getComputedStyle(document.querySelector('.beat.off')).backgroundColor")
+        assert await js("document.querySelector('.beat-row .beat').getAttribute('aria-label').includes('Strong')")
+        assert await js("getComputedStyle(document.querySelector('.beat-row .beat.accent')).backgroundColor !== getComputedStyle(document.querySelector('.beat-row .beat.off')).backgroundColor")
         assert await js("document.querySelector('.speed-button').getBoundingClientRect().height >= 62")
         print('PASS visible shortcuts, numbered arrows, distinct state colors, large controls')
 
@@ -107,19 +107,19 @@ async def review():
         await wait("document.querySelector('.speed-readout').innerText === '100'")
         await key(' ', 'Space', 32)
         await wait("document.querySelector('.big-button').innerText.includes('Pause')")
-        await wait("document.querySelectorAll('.beat.playing').length === 1")
+        await wait("document.querySelectorAll('.beat-row .beat.playing').length === 1")
         assert await js("window.__audioContexts[0].state === 'running'")
-        await click('.beat.off')
-        await wait("document.querySelectorAll('.beat.normal').length === 1")
-        assert await js("getComputedStyle(document.querySelector('.beat.normal')).backgroundColor !== getComputedStyle(document.querySelector('.beat.off')).backgroundColor")
-        await click('.beat.normal')
-        await wait("document.querySelectorAll('.beat.accent').length === 2")
+        await click('.beat-row .beat.off')
+        await wait("document.querySelectorAll('.beat-row .beat.normal').length === 1")
+        assert await js("getComputedStyle(document.querySelector('.beat-row .beat.normal')).backgroundColor !== getComputedStyle(document.querySelector('.beat-row .beat.off')).backgroundColor")
+        await click('.beat-row .beat.normal')
+        await wait("document.querySelectorAll('.beat-row .beat.accent').length === 2")
         await click('.beat-step:nth-child(2) .beat')
-        await wait("document.querySelectorAll('.beat.accent').length === 1 && document.querySelectorAll('.beat.normal').length === 0")
+        await wait("document.querySelectorAll('.beat-row .beat.accent').length === 1 && document.querySelectorAll('.beat-row .beat.normal').length === 0")
         await js('document.activeElement.blur()')
         await key(' ', 'Space', 32)
         await wait("document.querySelector('.big-button').innerText.includes('Play')")
-        await wait("document.querySelectorAll('.beat.playing').length === 0")
+        await wait("document.querySelectorAll('.beat-row .beat.playing').length === 0")
         print('PASS mouse/keyboard speed, Space play/pause, active beat, live mode editing')
 
         # A focused native button must receive exactly its own Space activation.
@@ -139,20 +139,41 @@ async def review():
         print('PASS native button Space and BPM bounds/disabled controls')
 
         await js("document.querySelectorAll('.count-button')[1].click()")
-        await wait("document.querySelectorAll('.beat').length === 3")
+        await wait("document.querySelectorAll('.beat-row .beat').length === 3")
         await call('Emulation.setDeviceMetricsOverride', {
             'width': 390, 'height': 844, 'deviceScaleFactor': 1, 'mobile': True,
         })
         await asyncio.sleep(.2)
         assert await js('document.documentElement.scrollWidth <= innerWidth + 1')
         assert await js("getComputedStyle(document.querySelector('.speed-controls')).display === 'grid'")
-        assert await js("getComputedStyle(document.querySelector('.beat')).textTransform === 'none'")
-        assert await js("getComputedStyle(document.querySelector('.beat')).paddingLeft === '0px'")
+        assert await js("getComputedStyle(document.querySelector('.beat-row .beat')).textTransform === 'none'")
+        assert await js("getComputedStyle(document.querySelector('.beat-row .beat')).paddingLeft === '0px'")
         await click('.big-button')
-        await wait("document.querySelectorAll('.beat.playing').length === 1")
+        await wait("document.querySelectorAll('.beat-row .beat.playing').length === 1")
         await click('.big-button')
         await wait("document.querySelector('.big-button').innerText.includes('Play')")
         print('PASS short measure, mobile overflow containment and playback state')
+
+        # Opening the optional activity swaps patterns and starts both tracks together.
+        await click('.together-card .q-item')
+        await wait("!document.querySelector('.make-card').offsetParent")
+        assert await js("document.querySelectorAll('.together-beat').length === 3")
+        assert await js("document.querySelectorAll('.click-marker').length === 4")
+        await click('.big-button')
+        await wait("!!document.querySelector('.click-marker.playing') && !!document.querySelector('.together-beat.playing')")
+        await click('.together-beat.normal')
+        await wait("document.querySelectorAll('.together-beat.accent').length === 2")
+        await click('.big-button')
+        await wait("document.querySelector('.big-button').innerText.includes('Play')")
+        assert await js("!document.querySelector('.click-marker.playing')")
+        assert await js('document.documentElement.scrollWidth <= innerWidth + 1')
+        print('PASS together mode, two tracks, playback, live editing and mobile overflow')
+        await click('.reset-button')
+        await js("document.activeElement.blur()")
+        for _ in range(20):
+            await key('ArrowDown', 'ArrowDown', 40)
+        await wait("document.querySelector('.speed-readout').innerText === '100'")
+        await asyncio.sleep(0.5)
 
         for width, height, label in [(390, 844, 'mobile'), (1100, 1100, 'desktop')]:
             await call('Emulation.setDeviceMetricsOverride', {
@@ -169,7 +190,7 @@ async def review():
         audio = await js(f'''(async () => {{
             const Original = window.AudioContext;
             const results = {{}};
-            for (const kind of ['off','normal','accent']) {{
+            for (const kind of ['off','normal','accent','together']) {{
                 const ctx = new OfflineAudioContext(1, 22050, 44100);
                 // Offline contexts begin suspended until rendering, but scheduling
                 // needs no gesture/resume. Keep the actual native audio graph.
@@ -180,7 +201,8 @@ async def review():
                     createGain: ctx.createGain.bind(ctx),
                 }}; }};
                 (0, eval)({json.dumps(source)});
-                await window.rhythmToy.start([kind], 200);
+                if (kind === 'together') await window.rhythmToy.startTogether(['accent', 'normal', 'normal'], 4, 200);
+                else await window.rhythmToy.start([kind], 200);
                 const buffer = await ctx.startRendering();
                 window.rhythmToy.stop();
                 const samples = buffer.getChannelData(0);
@@ -196,6 +218,7 @@ async def review():
         assert audio['normal']['rms'] > .05, audio
         assert audio['normal']['rms'] < audio['accent']['rms'] < 1, audio
         assert audio['accent']['peak'] < 1, audio
+        assert .2 < audio['together']['peak'] < 1, audio
         assert not errors, errors
         print('PASS actual OfflineAudioContext renders: ' + json.dumps(audio))
         print('PASS no uncaught browser errors')
@@ -207,7 +230,7 @@ if __name__ == '__main__':
     server = subprocess.Popen([
         sys.executable, '-c',
         'from nicegui import ui; run = ui.run; '
-        'ui.run = lambda **kw: run(**kw, port=8081, show=False); '
+        'ui.run = lambda **kw: run(**kw, port=8765, show=False); '
         'from rhythm_toy.app import main; main()',
     ], cwd=Path(__file__).resolve().parents[1], stdout=subprocess.DEVNULL, stderr=server_errors)
     try:
