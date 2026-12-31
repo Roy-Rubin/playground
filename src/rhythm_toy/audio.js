@@ -16,6 +16,8 @@
   function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 
   const voices = new Set();
+  const LOOKAHEAD = 0.10;
+  const SCHEDULER_INTERVAL_MS = 25;
 
   // Unlock in the browser gesture, before the Python round trip.
   function unlock() {
@@ -55,16 +57,14 @@
 
   function tick() {
     if (!playing) return;
-    const scheduledAt = nextBeatAt;
-    const kind = pattern[index];
-    if (kind !== 'off') tone(kind, scheduledAt);
-    emitEvent('rhythm-beat', {index});
-    index = (index + 1) % pattern.length;
-    // Advance on the audio clock so browser timer variation does not accumulate.
-    nextBeatAt += 60 / bpm;
-    timerId = window.setTimeout(
-      tick, Math.max(0, (nextBeatAt - audioContext.currentTime) * 1000),
-    );
+    while (nextBeatAt < audioContext.currentTime + LOOKAHEAD) {
+      const kind = pattern[index];
+      if (kind !== 'off') tone(kind, nextBeatAt);
+      emitEvent('rhythm-beat', {index});
+      index = (index + 1) % pattern.length;
+      nextBeatAt += 60 / bpm;
+    }
+    timerId = window.setTimeout(tick, SCHEDULER_INTERVAL_MS);
   }
 
   function clickTone(start) {
@@ -85,6 +85,7 @@
 
   function tickTogether() {
     if (!playing || !together) return;
+    while (cycleStart + pulse * (clicks * 60 / bpm) / pulsesPerCycle < audioContext.currentTime + LOOKAHEAD) {
     const step = pulse % pulsesPerCycle;
     const beatStep = pulsesPerCycle / pattern.length;
     const clickStep = pulsesPerCycle / clicks;
@@ -97,8 +98,8 @@
     pulse += 1;
     // Skip silent subdivisions instead of accumulating timer rounding errors.
     while (pulse % beatStep !== 0 && pulse % clickStep !== 0) pulse += 1;
-    const next = cycleStart + pulse * (clicks * 60 / bpm) / pulsesPerCycle;
-    timerId = window.setTimeout(tickTogether, Math.max(0, (next - audioContext.currentTime) * 1000));
+    }
+    timerId = window.setTimeout(tickTogether, SCHEDULER_INTERVAL_MS);
   }
 
   function validBpm(value) {
@@ -150,17 +151,18 @@
       this.setBpm(newBpm);
     },
     setBpm(value) {
+      const previousBpm = bpm;
       bpm = validBpm(value);
-      if (playing && together) {
+      if (playing && together && previousBpm !== bpm) {
         window.clearTimeout(timerId);
-        // Restart both tracks together at the new speed.
+        // Re-anchor both tracks together; no independent clock can drift.
         pulse = 0;
-        cycleStart = audioContext.currentTime + 60 / bpm;
-        timerId = window.setTimeout(tickTogether, 60000 / bpm);
-      } else if (playing) {
+        cycleStart = audioContext.currentTime;
+        tickTogether();
+      } else if (playing && previousBpm !== bpm) {
         window.clearTimeout(timerId);
-        nextBeatAt = audioContext.currentTime + 60 / bpm;
-        timerId = window.setTimeout(tick, 60000 / bpm);
+        nextBeatAt = audioContext.currentTime;
+        tick();
       }
     },
     stop() {
