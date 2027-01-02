@@ -6,6 +6,9 @@ on:
       - feature/beat-bear-single-screen-rhythm-sync
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -30,3 +33,13 @@ jobs:
         run: |
           google-chrome --headless=new --no-sandbox --disable-gpu --remote-debugging-port=9223 --remote-allow-origins='*' --user-data-dir=/tmp/beat-bear-chrome about:blank >/tmp/chrome.log 2>&1 &
           python tests/browser_smoke.py
+      - name: Commit updated UI screenshots
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ui-reference/beat-bear-mobile.png ui-reference/beat-bear-desktop.png
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh Beat Bear UI screenshots [skip ci]"
+            git push
+          fi
