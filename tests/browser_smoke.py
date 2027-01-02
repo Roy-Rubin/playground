@@ -135,7 +135,8 @@ async def review():
               return r.top >= -1 && r.bottom <= innerHeight + 1 &&
                 r.left >= -1 && r.right <= innerWidth + 1; })"""), label
             screenshot = await call('Page.captureScreenshot')
-            output = Path(tempfile.gettempdir()) / f'beat-bear-{label}.png'
+            output = Path(__file__).resolve().parents[1] / 'ui-reference' / f'beat-bear-{label}.png'
+            output.parent.mkdir(parents=True, exist_ok=True)
             output.write_bytes(base64.b64decode(screenshot['data']))
             print(f'PASS {label} visible controls/no scrolling; screenshot: {output}')
             await click('.more-button')
